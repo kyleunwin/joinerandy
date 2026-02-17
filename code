@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Joinery Dodger: Stoke Edition</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Roboto+Slab:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --wood-dark: #3e2723;
+            --wood-med: #5d4037;
+            --wood-light: #d7ccc8;
+            --brick-red: #c62828; /* Stockport Viaduct Red */
+            --paper-white: #f5f5f5;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #263238;
+            background-image: radial-gradient(circle at center, #37474f 0%, #263238 100%);
+            font-family: 'Roboto Slab', serif;
+            overflow: hidden;
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #game-border {
+            padding: 10px;
+            background: repeating-linear-gradient(
+                45deg,
+                var(--wood-dark),
+                var(--wood-dark) 10px,
+                var(--wood-med) 10px,
+                var(--wood-med) 20px
+            );
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        #game-container {
+            position: relative;
+            overflow: hidden;
+            background-color: #f0e6d2; /* Dust color */
+            border-radius: 4px;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* UI Layer */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .hud-bar {
+            background: rgba(62, 39, 35, 0.9);
+            color: var(--wood-light);
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #8d6e63;
+        }
+
+        .score-box {
+            font-family: 'Permanent Marker', cursive;
+            font-size: 24px;
+            color: #ffb74d;
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        /* Speech Bubble */
+        #boss-speech {
+            position: absolute;
+            top: 140px; 
+            left: 50%; 
+            transform: translateX(-50%);
+            background: #fff;
+            color: #000;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Permanent Marker', cursive;
+            font-size: 18px;
+            line-height: 1.1;
+            max-width: 240px;
+            text-align: center;
+            box-shadow: 5px 5px 0 rgba(0,0,0,0.2);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 20;
+            border: 3px solid #000;
+            transform: translateX(-50%) rotate(-2deg);
+        }
+        #boss-speech::after {
+            content: '';
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            border-width: 0 15px 15px;
+            border-style: solid;
+            border-color: transparent transparent #000;
+            display: block;
+            width: 0;
+        }
+
+        /* Screens (Start, Game Over, Quiz) */
+        .screen-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(30, 30, 30, 0.9);
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            transition: opacity 0.3s;
+        }
+
+        h1 {
+            font-family: 'Permanent Marker', cursive;
+            font-size: 42px;
+            margin: 0 0 10px 0;
+            text-align: center;
+            color: var(--brick-red); /* Stockport Red */
+            text-shadow: 2px 2px 0 #fff;
+            transform: rotate(-3deg);
+        }
+
+        p {
+            font-size: 16px;
+            color: #e0e0e0;
+            text-align: center;
+            max-width: 80%;
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        /* Wooden Buttons */
+        .wood-btn {
+            background: linear-gradient(to bottom, #8d6e63, #5d4037);
+            border: 2px solid #3e2723;
+            color: #fff;
+            padding: 12px 30px;
+            font-family: 'Roboto Slab', serif;
+            font-weight: 700;
+            font-size: 18px;
+            border-radius: 4px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 0 #3e2723;
+            transition: all 0.1s;
+            margin: 8px;
+            position: relative;
+            overflow: hidden;
+            width: 80%;
+            max-width: 250px;
+        }
+
+        .wood-btn:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        .wood-btn::before {
+            content: ''; /* Wood grain effect */
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+            pointer-events: none;
+        }
+
+        .wood-btn.secondary {
+            background: linear-gradient(to bottom, #546e7a, #37474f);
+            border-color: #263238;
+            box-shadow: 0 4px 0 #263238;
+        }
+
+        /* Quiz Specifics */
+        .clipboard {
+            background: #fff;
+            width: 85%;
+            max-width: 320px; /* Narrower as requested */
+            padding: 25px 20px;
+            border-radius: 2px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            position: relative;
+            text-align: center;
+            transform: rotate(1deg);
+        }
+        /* Clip at top */
+        .clipboard::before {
+            content: '';
+            position: absolute;
+            top: -15px; left: 50%; transform: translateX(-50%);
+            width: 60px; height: 20px;
+            background: #555;
+            border-radius: 4px;
+        }
+
+        .quiz-option {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            background: #f5f5f5;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Roboto Slab', serif;
+            font-weight: bold;
+            color: #333;
+            cursor: pointer;
+            text-align: center; /* Easier to read */
+            font-size: 15px;
+            transition: background 0.2s;
+        }
+        .quiz-option:hover {
+            background: #e0e0e0;
+            border-color: #aaa;
+        }
+
+        /* Settings Toggle */
+        #settings-btn {
+            pointer-events: all;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+
+        #settings-panel {
+            margin-top: 15px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 8px;
+            display: none;
+        }
+        #settings-panel input {
+            width: 90%;
+            padding: 8px;
+            border-radius: 4px;
+            border: none;
+            margin-top: 5px;
+            font-family: monospace;
+        }
+
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-border">
+        <div id="game-container">
+            <canvas id="gameCanvas"></canvas>
+            
+            <div id="ui-layer">
+                <div class="hud-bar">
+                    <div class="score-box" id="score">0</div>
+                    <button id="settings-btn">⚙️</button>
+                </div>
+                <div id="boss-speech">Your coffee tastes like mud!</div>
+            </div>
+
+            <!-- Start Screen -->
+            <div id="start-screen" class="screen-overlay">
+                <h1>JOINERY<br>DODGER</h1>
+                <h2 style="color:#aaa; font-size:16px; margin-top:-10px; font-family:'Roboto Slab'">STOCKPORT EDITION</h2>
+                <p>James is watching!<br>Don't let the cafe down!</p>
+                
+                <button id="start-btn" class="wood-btn">OPEN CAFE</button>
+                <button id="toggle-settings" style="background:none; border:none; color:#888; text-decoration:underline; margin-top:10px; cursor:pointer;">Image Options</button>
+                
+                <div id="settings-panel">
+                    <p style="margin:0; font-size:12px; color:#ddd;">Paste Direct Image Link (jpg/png):</p>
+                    <input type="text" id="img-url-input" placeholder="https://imgur.com/...">
+                    <button id="load-url-btn" style="margin-top:5px; padding:4px 10px; cursor:pointer;">Load</button>
+                </div>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="game-over-screen" class="screen-overlay hidden">
+                <h1>1 STAR REVIEW!</h1>
+                <p id="final-score" style="font-size:24px; color:#ffb74d; font-weight:bold;">Score: 0</p>
+                <button id="restart-btn" class="wood-btn">TRY AGAIN</button>
+                <button id="ai-revive-btn" class="wood-btn secondary">✨ Try EHO inspection</button>
+            </div>
+
+            <!-- Quiz Screen -->
+            <div id="quiz-screen" class="screen-overlay hidden">
+                <div class="clipboard">
+                    <h3 style="margin-top:5px; color:#c62828; font-family:'Permanent Marker'">EHO INSPECTION</h3>
+                    
+                    <div id="quiz-loading">
+                        <div style="font-size:40px; animation:spin 1s infinite linear">⚙️</div>
+                        <p style="color:#555">Checking food temp...</p>
+                    </div>
+
+                    <div id="quiz-content" class="hidden">
+                        <div id="quiz-question" style="font-weight:bold; margin-bottom:15px; color:#333;">?</div>
+                        <div id="quiz-options"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- Configuration ---
+    const DEFAULT_IMAGE_SRC = 'https://i.ibb.co/r2tLNWfD/Whats-App-Image-2026-02-17-at-10-42-17.jpg$0'; 
+    const LOGO_SRC = 'https://i.ibb.co/FQpRHct/sticker.png';
+    const apiKey = ""; 
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI Elements
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const quizScreen = document.getElementById('quiz-screen');
+    const quizLoading = document.getElementById('quiz-loading');
+    const quizContent = document.getElementById('quiz-content');
+    const scoreEl = document.getElementById('score');
+    const bossSpeechEl = document.getElementById('boss-speech');
+    const settingsPanel = document.getElementById('settings-panel');
+    const urlInput = document.getElementById('img-url-input');
+
+    // Game State
+    let isGameRunning = false;
+    let score = 0;
+    let frames = 0;
+    let gameSpeed = 3;
+    let difficultyMultiplier = 1;
+    let hasRevived = false;
+    
+    // Setup
+    const GAME_WIDTH = 400; 
+    const GAME_HEIGHT = 700;
+    let scale = 1;
+
+    // Assets
+    const bgImg = new Image();
+    const logoImg = new Image();
+    let imageLoaded = false;
+    
+    // Load logo
+    logoImg.src = LOGO_SRC;
+
+    // Load default or saved image
+    const savedUrl = localStorage.getItem('joiner_img_url');
+    bgImg.src = savedUrl || DEFAULT_IMAGE_SRC;
+
+    bgImg.onload = () => { imageLoaded = true; if(!isGameRunning) draw(); };
+    bgImg.onerror = () => { imageLoaded = false; if(!isGameRunning) draw(); };
+
+    // Entities
+    const boss = { x: GAME_WIDTH / 2 - 60, y: 40, width: 120, height: 120 };
+    const player = { x: GAME_WIDTH / 2 - 25, y: GAME_HEIGHT - 120, width: 50, height: 50, emoji: '😰' };
+    let projectiles = [];
+    let particles = [];
+
+    // --- Input & Resize ---
+    const keys = { ArrowLeft: false, ArrowRight: false };
+    let touchX = null;
+    window.addEventListener('keydown', (e) => keys[e.code] = true);
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+    
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        touchX = (e.touches[0].clientX - rect.left) / scale;
+    }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        touchX = (e.touches[0].clientX - rect.left) / scale;
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => touchX = null);
+
+    function resize() {
+        const aspect = GAME_WIDTH / GAME_HEIGHT;
+        let h = window.innerHeight - 40; // Minus border padding
+        let w = h * aspect;
+        
+        if (w > window.innerWidth - 20) {
+            w = window.innerWidth - 20;
+            h = w / aspect;
+        }
+
+        canvas.width = GAME_WIDTH;
+        canvas.height = GAME_HEIGHT;
+        
+        const container = document.getElementById('game-container');
+        container.style.width = `${w}px`;
+        container.style.height = `${h}px`;
+        scale = w / GAME_WIDTH;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // --- Core Logic ---
+
+    function update() {
+        if (!isGameRunning) return;
+        frames++;
+
+        // Scaling Difficulty
+        if (frames % 600 === 0) {
+            gameSpeed += 0.5;
+            difficultyMultiplier += 0.1;
+        }
+
+        // AI Commentary (Every ~9 seconds)
+        if (frames % 540 === 0) generateBossCommentary("midgame");
+
+        // Player Move
+        if (keys.ArrowLeft) player.x -= 7;
+        if (keys.ArrowRight) player.x += 7;
+        if (touchX !== null) {
+            const center = player.x + player.width/2;
+            if (Math.abs(touchX - center) > 5) player.x += Math.sign(touchX - center) * 7;
+        }
+        // Clamp
+        if (player.x < 0) player.x = 0;
+        if (player.x > GAME_WIDTH - player.width) player.x = GAME_WIDTH - player.width;
+
+        // Boss Idle Animation
+        boss.x = (GAME_WIDTH/2 - boss.width/2) + Math.sin(frames/40) * 10;
+
+        // Spawn Projectiles
+        const spawnRate = Math.max(20, 60 - (difficultyMultiplier * 10));
+        if (frames % Math.floor(spawnRate) === 0) spawnProjectile();
+
+        // Update Projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            let p = projectiles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rotation += p.rotSpeed;
+
+            // Collision
+            const dist = Math.hypot((p.x + p.width/2) - (player.x + player.width/2), (p.y + p.height/2) - (player.y + player.height/2));
+            if (dist < (player.width/2 + p.width/2) * 0.7) gameOver();
+
+            if (p.y > GAME_HEIGHT) {
+                projectiles.splice(i, 1);
+                score += 10;
+                scoreEl.textContent = score;
+            }
+        }
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            particles[i].life -= 0.05;
+            if (particles[i].life <= 0) particles.splice(i, 1);
+        }
+    }
+
+    function draw() {
+        // Clear
+        ctx.fillStyle = '#f0e6d2';
+        ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+        // Draw Background (Image or Fallback)
+        if (imageLoaded) {
+            // Draw Table at Bottom
+            const imgW = bgImg.naturalWidth;
+            const imgH = bgImg.naturalHeight;
+            ctx.drawImage(bgImg, 0, imgH * 0.5, imgW, imgH * 0.5, 0, GAME_HEIGHT - 150, GAME_WIDTH, 150);
+            
+            // Draw Boss Cutout
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(boss.x + boss.width/2, boss.y + boss.height/2, boss.width/2, 0, Math.PI*2);
+            ctx.clip();
+            // Reverted to previous crop settings
+            const faceX = imgW * 0.55; 
+            const faceY = imgH * 0.3; 
+            const faceSize = imgW * 0.25;
+            ctx.drawImage(bgImg, faceX - faceSize/2, faceY - faceSize/2, faceSize, faceSize, boss.x, boss.y, boss.width, boss.height);
+            ctx.restore();
+            
+            // Rim light around cutout
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(boss.x + boss.width/2, boss.y + boss.height/2, boss.width/2, 0, Math.PI*2);
+            ctx.stroke();
+
+        } else {
+            // FALLBACK GRAPHICS (Vector Joiner)
+            // Table
+            ctx.fillStyle = '#8d6e63';
+            ctx.fillRect(0, GAME_HEIGHT - 150, GAME_WIDTH, 150);
+            ctx.fillStyle = '#5d4037'; // Wood grain lines
+            for(let i=0; i<150; i+=20) ctx.fillRect(0, GAME_HEIGHT - 150 + i, GAME_WIDTH, 2);
+
+            // Boss Face Fallback
+            const cx = boss.x + boss.width/2;
+            const cy = boss.y + boss.height/2;
+            
+            // Head
+            ctx.fillStyle = '#ffcc80'; // Skin
+            ctx.beginPath(); ctx.arc(cx, cy, 40, 0, Math.PI*2); ctx.fill();
+            // Hair (Messy Red/Brown)
+            ctx.fillStyle = '#bf360c';
+            ctx.beginPath(); ctx.arc(cx, cy-10, 42, Math.PI, 0); ctx.fill();
+            // Eyes
+            ctx.fillStyle = '#000';
+            ctx.beginPath(); ctx.arc(cx-12, cy-5, 4, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(cx+12, cy-5, 4, 0, Math.PI*2); ctx.fill();
+            // Angry Mouth
+            ctx.beginPath(); ctx.arc(cx, cy+20, 10, Math.PI, 0); ctx.stroke();
+            // Label
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText("NO IMAGE", cx, cy + 55);
+        }
+
+        // Draw Player
+        ctx.font = '50px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = "rgba(0,0,0,0.3)";
+        ctx.shadowBlur = 10;
+        ctx.fillText(player.emoji, player.x + player.width/2, player.y + player.height/2);
+        ctx.shadowBlur = 0;
+
+        // Draw Projectiles
+        for (let p of projectiles) {
+            ctx.save();
+            ctx.translate(p.x + p.width/2, p.y + p.height/2);
+            ctx.rotate(p.rotation);
+            ctx.shadowColor = "white";
+            ctx.shadowBlur = 5;
+            
+            if (p.type === 'wood') {
+                ctx.font = '30px Arial';
+                ctx.fillText('🪵', 0, 0);
+            } else if (p.type === 'logo' && logoImg.complete) {
+                // Draw Logo
+                ctx.drawImage(logoImg, -p.width/2, -p.height/2, p.width, p.height);
+            } else if (p.type === 'sheet') {
+                ctx.fillStyle = '#bdc3c7';
+                ctx.fillRect(-p.width/2, -p.height/2, p.width, p.height);
+                ctx.strokeStyle = '#555';
+                ctx.strokeRect(-p.width/2, -p.height/2, p.width, p.height);
+            } else {
+                ctx.font = '30px Arial';
+                ctx.fillText(p.emoji, 0, 0);
+            }
+            ctx.restore();
+        }
+
+        // Particles
+        for (let p of particles) {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+    }
+
+    function spawnProjectile() {
+        const types = [
+            { type: 'saw', emoji: '🪚', width: 30, height: 30 },
+            { type: 'hammer', emoji: '🔨', width: 25, height: 25 },
+            { type: 'sheet', emoji: '', width: 50, height: 10 },
+            { type: 'wood', emoji: '🪵', width: 30, height: 30 },
+            { type: 'clamp', emoji: '🗜️', width: 25, height: 25 },
+            { type: 'logo', emoji: '', width: 50, height: 50 } // LOGO TYPE
+        ];
+        
+        // Randomly pick a type
+        const pType = types[Math.floor(Math.random() * types.length)];
+        
+        const startX = boss.x + boss.width/2;
+        const startY = boss.y + boss.height;
+        const targetX = player.x + (Math.random() - 0.5) * 150;
+        const angle = Math.atan2(GAME_HEIGHT - startY, targetX - startX);
+        const speed = (gameSpeed + Math.random() * 2);
+
+        projectiles.push({
+            x: startX, y: startY,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            width: pType.width, height: pType.height,
+            type: pType.type, emoji: pType.emoji,
+            rotation: 0, rotSpeed: (Math.random()-0.5)*0.2
+        });
+    }
+
+    // --- Interaction ---
+
+    function gameOver() {
+        isGameRunning = false;
+        // Wood Shavings Explosion
+        for(let i=0; i<20; i++) {
+            particles.push({
+                x: player.x+25, y: player.y+25,
+                color: Math.random()>0.5 ? '#d7ccc8' : '#8d6e63',
+                life: 1.0, size: Math.random()*6 + 2
+            });
+        }
+        draw();
+        
+        document.getElementById('final-score').textContent = `Score: ${score}`;
+        gameOverScreen.classList.remove('hidden');
+        document.getElementById('ai-revive-btn').style.display = hasRevived ? 'none' : 'inline-block';
+        
+        generateBossCommentary("gameover");
+    }
+
+    function startGame() {
+        isGameRunning = true;
+        score = 0;
+        frames = 0;
+        gameSpeed = 3;
+        projectiles = [];
+        particles = [];
+        hasRevived = false;
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        gameLoop();
+        generateBossCommentary("midgame");
+    }
+
+    function gameLoop() {
+        if (!isGameRunning) return;
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // --- AI & Quiz ---
+
+    const INSULTS = [
+        "Call this coffee? It's mud!", "James won't like this!", "Back to Stoke with ya!",
+        "Your sourdough is stale!", "My nan makes better lattes!", "1-star hygiene rating!",
+        "I'm telling James!", "Not bad this Stockport place is it?",
+        "Call that a poached egg?", "This table's wonky!", "James is ringing me now!",
+        "Stockport's gone soft!", "I've seen better wood at IKEA!", "Where's my oat milk?",
+        "EHO are on their way!", "That logo's crooked!", "Price of timber's up!",
+        "You call this a cafe?", "Stoke is paradise!", "I'm charging double!",
+        "Call that latte art?", "Too many hipsters here!"
+    ];
+
+    async function generateBossCommentary(context) {
+        if (!apiKey) {
+            showSpeechBubble(INSULTS[Math.floor(Math.random() * INSULTS.length)]);
+            return;
+        }
+        
+        // Updated Persona Prompt
+        const prompt = context === "gameover" 
+            ? "Grumpy joiner insult to cafe owner. Player lost. Threaten to tell James (investor) or leave bad review. Max 6 words."
+            : "Grumpy joiner shout at cafe owner. Insult the coffee, brunch, or Stockport. Mention James. Max 6 words.";
+
+        try {
+            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            const data = await resp.json();
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            showSpeechBubble(text || "Call this a flat white?");
+        } catch(e) {
+            showSpeechBubble(INSULTS[Math.floor(Math.random() * INSULTS.length)]);
+        }
+    }
+
+    let speechTimer;
+    function showSpeechBubble(text) {
+        bossSpeechEl.textContent = text;
+        bossSpeechEl.style.opacity = 1;
+        clearTimeout(speechTimer);
+        speechTimer = setTimeout(() => bossSpeechEl.style.opacity = 0, 3000);
+    }
+
+    // Extended EHO & Brunch Question Bank
+    const EHO_QUESTIONS = [
+        { q: "Minimum temp for hot held food?", o: ["63°C", "50°C", "75°C", "100°C"], a: 0 },
+        { q: "Ideal fridge temperature range?", o: ["0-5°C", "5-10°C", "10-15°C", "-5 to 0°C"], a: 0 },
+        { q: "Core temp for cooked chicken?", o: ["60°C", "65°C", "70°C", "75°C"], a: 3 },
+        { q: "Max time to cool hot food?", o: ["30 mins", "90 mins", "4 hours", "Overnight"], a: 1 },
+        { q: "Which is a common allergen?", o: ["Salt", "Sugar", "Celery", "Water"], a: 2 },
+        { q: "Red chopping board is for?", o: ["Veg", "Raw Meat", "Cooked Meat", "Fish"], a: 1 },
+        { q: "What is the 'Danger Zone'?", o: ["8-63°C", "0-100°C", "20-50°C", "5-60°C"], a: 0 },
+        { q: "Main ingredient in Hollandaise?", o: ["Egg Yolk", "Egg White", "Cream", "Milk"], a: 0 },
+        { q: "Origin of Sourdough?", o: ["Yeast", "Baking Powder", "Fermented Flour", "Soda"], a: 2 },
+        { q: "Standard shot in a Flat White?", o: ["Single", "Double", "Triple", "None"], a: 1 },
+        { q: "Green chopping board is for?", o: ["Salad/Fruit", "Raw Meat", "Bakery", "Dairy"], a: 0 },
+        { q: "Yellow chopping board is for?", o: ["Cooked Meat", "Fish", "Veg", "Dairy"], a: 0 },
+        { q: "Blue chopping board is for?", o: ["Raw Fish", "Cooked Meat", "Veg", "Dairy"], a: 0 }
+    ];
+
+    async function startQuiz() {
+        gameOverScreen.classList.add('hidden');
+        quizScreen.classList.remove('hidden');
+        quizLoading.classList.remove('hidden');
+        quizContent.classList.add('hidden');
+
+        let qData;
+
+        // Try API first
+        if (apiKey) {
+            try {
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: "Generate 1 trivia question about UK EHO Kitchen rules OR Brunch food. JSON: {question, options[], correctIndex}" }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+                const data = await resp.json();
+                qData = JSON.parse(data.candidates[0].content.parts[0].text);
+            } catch(e) {
+                console.log("API fail, using local bank");
+            }
+        }
+
+        // If no API or API failed, use local bank
+        if (!qData) {
+            const r = EHO_QUESTIONS[Math.floor(Math.random() * EHO_QUESTIONS.length)];
+            qData = { question: r.q, options: r.o, correctIndex: r.a };
+        }
+
+        quizLoading.classList.add('hidden');
+        quizContent.classList.remove('hidden');
+        document.getElementById('quiz-question').textContent = qData.question;
+        const optsDiv = document.getElementById('quiz-options');
+        optsDiv.innerHTML = '';
+        
+        qData.options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'quiz-option';
+            btn.textContent = opt;
+            btn.onclick = () => {
+                if(idx === qData.correctIndex) {
+                    hasRevived = true;
+                    quizScreen.classList.add('hidden');
+                    isGameRunning = true;
+                    projectiles = [];
+                    gameLoop();
+                    showSpeechBubble("Saved by EHO! Lucky!");
+                } else {
+                    alert("WRONG! Get out!");
+                    quizScreen.classList.add('hidden');
+                    gameOverScreen.classList.remove('hidden');
+                    document.getElementById('ai-revive-btn').style.display = 'none';
+                }
+            };
+            optsDiv.appendChild(btn);
+        });
+    }
+
+    // --- Buttons ---
+    document.getElementById('start-btn').onclick = startGame;
+    document.getElementById('restart-btn').onclick = startGame;
+    document.getElementById('ai-revive-btn').onclick = startQuiz;
+    
+    // Settings Logic
+    document.getElementById('settings-btn').onclick = () => {
+        // Toggle setup visibility if on start screen, or just alert info
+        if(!isGameRunning) {
+            settingsPanel.style.display = settingsPanel.style.display === 'block' ? 'none' : 'block';
+        }
+    };
+    document.getElementById('toggle-settings').onclick = () => {
+        settingsPanel.style.display = settingsPanel.style.display === 'block' ? 'none' : 'block';
+    };
+    document.getElementById('load-url-btn').onclick = () => {
+        const val = urlInput.value;
+        if(val) {
+            bgImg.src = val;
+            localStorage.setItem('joiner_img_url', val);
+            alert("Image URL updated! If it doesn't load, check the link is direct (jpg/png).");
+        }
+    };
+
+</script>
+</body>
+</html>
